@@ -1,0 +1,94 @@
+# xdg-desktop-portal-void
+#
+# Install as ~/.config/xdg-desktop-portal-void/config
+# (or /etc/xdg/xdg-desktop-portal-void/config for system-wide defaults).
+#
+# Every value shown below is the built-in default unless marked otherwise, so
+# an empty file behaves identically to no file at all. Commands are split on
+# whitespace and executed directly -- there is no shell, so no quoting rules
+# and no way for a filename to inject anything.
+
+
+[filechooser]
+
+# Wraps the picker in a terminal window. %title% is the dialog title the
+# requesting application asked for. The trailing `--` stops the terminal from
+# claiming the picker's own options as its own.
+#terminal = foot --app-id=xdpv-filechooser --title=%title% --
+
+# The picker itself. %out% is a file the picker must write the selected paths
+# into, one per line; %path% is the starting location and is dropped from the
+# command line when empty.
+#picker_open = yazi --chooser-file=%out% %path%
+#picker_dir  = yazi --cwd-file=%out% %path%
+#picker_save = yazi --chooser-file=%out% %path%
+
+# Where SaveFile starts when the application does not suggest a folder.
+# Defaults to ~/Downloads if it exists, else ~.
+#default_dir = ~/Downloads
+
+
+[screenshot]
+
+#grim  = grim
+#slurp = slurp
+
+# Screenshots must outlive the D-Bus call, since xdg-desktop-portal hands the
+# path straight to the requesting application. They are pruned on startup.
+#output_dir   = ~/.cache/xdg-desktop-portal-void
+#max_age_days = 7
+
+
+[access]
+#
+# Answers the "May <app> take a screenshot?" style permission questions.
+#
+# This section exists because xdg-desktop-portal will not expose the Screenshot
+# portal AT ALL unless some backend provides org.freedesktop.impl.portal.Access
+# -- it logs "the screenshot portal requires an access impl" and skips it.
+#
+#   allow   grant everything (the default; what makes screenshots work)
+#   deny    refuse everything
+#   prompt  run the `prompt` command below; exit status 0 grants, anything
+#           else denies. %title%, %subtitle% and %app_id% are substituted.
+#
+#policy = allow
+#policy = prompt
+#prompt = rofi -dmenu -p %title% -mesg %subtitle%
+
+
+[openuri]
+#
+# How to open a URI. Consulted both by the AppChooser backend and by the
+# `xdpv-open` command. Keys are matched in this order:
+#
+#   1. the URI scheme            https, mailto, magnet, ...
+#   2. `inode/directory`         for a file:// URI naming a directory
+#   3. the filename extension    pdf, png, ...        (file:// URIs only)
+#   4. `default`
+#
+# %u is replaced by the URI. A command with no %u gets the URI appended.
+#
+# There are NO built-in rules: without at least one line here, opening a link
+# fails with a message telling you to add one.
+
+# --> Set this to your browser. <--
+#
+# For http/https you may not want a rule here at all: pointing
+# ~/.config/mimeapps.list straight at the browser's own .desktop entry is one
+# less hop, and xdg-desktop-portal will then launch it without ever consulting
+# this backend. For a Flatpak browser:
+#
+#     [Default Applications]
+#     x-scheme-handler/https=com.brave.Browser.desktop
+#     x-scheme-handler/http=com.brave.Browser.desktop
+#
+# Rules here are the right answer for everything with no registered handler --
+# mailto, magnet, and most file types.
+#
+#https = flatpak run com.brave.Browser %u
+#http  = flatpak run com.brave.Browser %u
+
+#mailto = foot -- neomutt %u
+#inode/directory = foot -- yazi %u
+#pdf = zathura %u

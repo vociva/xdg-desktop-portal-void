@@ -1,0 +1,33 @@
+# Template file for 'xdg-desktop-portal-void'
+# Copy to $VOID_PACKAGES/srcpkgs/xdg-desktop-portal-void/template
+pkgname=xdg-desktop-portal-void
+version=0.1.0
+revision=1
+build_style=cargo
+depends="xdg-desktop-portal grim slurp yazi foot"
+# desktop-file-utils is optional: it provides update-desktop-database, which
+# populates mimeinfo.cache so applications show up in xdg-desktop-portal's
+# AppChooser candidate list. Default handlers work without it.
+short_desc="Portal backend for wlroots: screenshot, yazi file chooser, link opening"
+maintainer="John Brimley <johnbrimley@gmail.com>"
+license="MIT"
+homepage="https://github.com/jbrimley/xdg-desktop-portal-void"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=0000000000000000000000000000000000000000000000000000000000000000
+
+# The cargo build style installs every binary into /usr/bin, but a portal
+# backend belongs in libexec and we have data files to place as well.
+do_install() {
+	vinstall target/${RUST_TARGET}/release/xdg-desktop-portal-void 755 usr/libexec
+	vbin target/${RUST_TARGET}/release/xdpv-open
+
+	sed 's|@libexecdir@|/usr/libexec|g' \
+		data/org.freedesktop.impl.portal.desktop.void.service.in \
+		> org.freedesktop.impl.portal.desktop.void.service
+
+	vinstall data/void.portal 644 usr/share/xdg-desktop-portal/portals
+	vinstall org.freedesktop.impl.portal.desktop.void.service 644 usr/share/dbus-1/services
+	vinstall data/xdpv-open.desktop 644 usr/share/applications
+	vinstall data/config.sample 644 usr/share/xdg-desktop-portal-void
+	vlicense LICENSE
+}

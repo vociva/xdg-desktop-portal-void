@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Open (xdpv)
+Comment=Dispatches URIs using the xdg-desktop-portal-void [openuri] configuration
+Exec=xdpv-open %u
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/mailto;x-scheme-handler/magnet;x-scheme-handler/about;text/html;inode/directory;

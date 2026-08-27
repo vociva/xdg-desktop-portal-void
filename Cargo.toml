@@ -1,0 +1,32 @@
+[package]
+name = "xdg-desktop-portal-void"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight xdg-desktop-portal backend for Void Linux + wlroots: Screenshot, FileChooser (yazi), AppChooser"
+license = "MIT"
+rust-version = "1.85"
+
+[lib]
+name = "xdpv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xdg-desktop-portal-void"
+path = "src/main.rs"
+
+[[bin]]
+name = "xdpv-open"
+path = "src/bin/xdpv_open.rs"
+
+[dependencies]
+zbus = "5.19"
+async-process = "2"
+futures-lite = "2"
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
