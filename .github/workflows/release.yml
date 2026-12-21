@@ -19,17 +19,31 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-24.04
-    if: "!contains(github.event.head_commit.message, '[skip release]')"
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
+      skip: ${{ steps.v.outputs.skip }}
     steps:
       - name: Work out the date version
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
+          # Via env, never interpolated into the script: a commit message is
+          # untrusted input and `${{ }}` inside run: is a script injection.
+          SUBJECT: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
+
+          # Only the subject line opts out, so a commit body may mention
+          # [skip release] (for instance to document it) without tripping it.
+          subject="$(printf '%s' "${SUBJECT:-}" | head -n1)"
+          case "$subject" in
+            *"[skip release]"*)
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Subject carries [skip release], not releasing"
+              exit 0 ;;
+          esac
+          echo "skip=false" >> "$GITHUB_OUTPUT"
           # Denver, not UTC: an evening push should carry the day it felt like.
           date="$(TZ=America/Denver date +%Y.%m.%d)"
 
@@ -49,6 +63,7 @@ jobs:
 
   build:
     needs: version
+    if: needs.version.outputs.skip != 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -125,6 +140,7 @@ jobs:
 
   release:
     needs: [version, build]
+    if: needs.version.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
