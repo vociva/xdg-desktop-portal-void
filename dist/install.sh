@@ -140,7 +140,7 @@ if [ -z "$SRC" ]; then
 	fi
 
 	mkdir -p "$TMPDIR_OURS/unpacked"
-	tar -xzf "$TMPDIR_OURS/$TARBALL" -C "$TMPDIR_OURS/unpacked"
+	tar -xzmf "$TMPDIR_OURS/$TARBALL" -C "$TMPDIR_OURS/unpacked"
 	# The tarball holds a single top-level directory.
 	SRC="$(find "$TMPDIR_OURS/unpacked" -mindepth 1 -maxdepth 1 -type d | head -n1)"
 	[ -x "$SRC/bin/xdg-desktop-portal-void" ] \
@@ -209,4 +209,8 @@ say "Next, as your normal user (not root):"
 say "    $DATADIR/xdg-desktop-portal-void/setup-user.sh"
 say ""
 say "If a portal daemon is already running, restart it to pick this up:"
-say "    pkill -x xdg-desktop-por; pkill -x xdg-desktop-portal"
+say "    pkill -x xdg-desktop-por"
+say ""
+say "(That name is cut to 15 characters because Linux truncates comm; it"
+say " matches both xdg-desktop-portal and this backend, which is what you"
+say " want. Both are D-Bus activated, so they restart on the next request.)"
