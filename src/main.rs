@@ -11,6 +11,7 @@ mod access;
 mod appchooser;
 mod filechooser;
 mod portal;
+mod print;
 mod screenshot;
 
 use std::path::PathBuf;
@@ -46,7 +47,7 @@ fn parse_args() -> Result<Args, String> {
                 std::process::exit(0);
             }
             "-V" | "--version" => {
-                println!("xdg-desktop-portal-void {}", env!("CARGO_PKG_VERSION"));
+                println!("xdg-desktop-portal-void {}", xdpv::VERSION);
                 std::process::exit(0);
             }
             "-l" | "--loglevel" => {
@@ -97,6 +98,7 @@ async fn serve(config: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>
         .serve_at(OBJECT_PATH, filechooser::FileChooser::new(cfg.clone()))?
         .serve_at(OBJECT_PATH, appchooser::AppChooser::new(cfg.clone()))?
         .serve_at(OBJECT_PATH, access::Access::new(cfg.clone()))?
+        .serve_at(OBJECT_PATH, print::Print::new(cfg.clone()))?
         .build()
         .await?;
 

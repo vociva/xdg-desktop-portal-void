@@ -38,6 +38,8 @@ install -Dm644 data/xdpv-open.desktop \
 	"$DESTDIR$DATADIR/applications/xdpv-open.desktop"
 install -Dm644 data/config.sample \
 	"$DESTDIR$DATADIR/xdg-desktop-portal-void/config.sample"
+install -Dm755 setup-user.sh \
+	"$DESTDIR$DATADIR/xdg-desktop-portal-void/setup-user.sh"
 
 # GIO will not see the new handler until the mimeinfo cache is rebuilt.
 if command -v update-desktop-database >/dev/null 2>&1; then
@@ -48,3 +50,4 @@ else
 fi
 
 echo "installed to $DESTDIR$PREFIX"
+echo "Now run, as your normal user:  $DATADIR/xdg-desktop-portal-void/setup-user.sh"

@@ -13,6 +13,7 @@ Interfaces served on `org.freedesktop.impl.portal.desktop.void`:
 | `org.freedesktop.impl.portal.FileChooser` | 3 | `yazi` in a `foot` window |
 | `org.freedesktop.impl.portal.AppChooser` | 2 | the `[openuri]` config section |
 | `org.freedesktop.impl.portal.Access` | 1 | policy in the `[access]` config section |
+| `org.freedesktop.impl.portal.Print` | 1 | `lp` / `lpstat`, queue picked with rofi |
 
 Not implemented: ScreenCast. Keep `xdg-desktop-portal-wlr` installed and pin
 `org.freedesktop.impl.portal.ScreenCast=wlr` in `portals.conf` if you need it.
@@ -29,6 +30,30 @@ no Access impl on the system it logs
 and silently omits the portal. That is why screenshots do not work on a stock
 sway + `xdg-desktop-portal-wlr` install: the impl is there, the portal is not.
 The policy defaults to `allow`; see `[access]` in `config.sample` to change it.
+
+## Printing
+
+`PreparePrint` chooses a queue and copy count, hands back a token, and
+remembers the settings for `token_ttl_secs`. A later `Print` carrying that
+token prints without asking again; a `Print` without one (or with an expired
+one) prompts itself, as the spec requires.
+
+Settings are translated to `lp -o` options where CUPS can express them --
+copies, orientation, duplex, colour, quality, media, page ranges, page set,
+collate, reverse, number-up, output bin, resolution. Anything else rides along
+in the settings dict untouched so the application still sees it.
+
+Note that GTK serialises `page-ranges` zero-based while CUPS `page-ranges` is
+one-based, so the values are shifted on the way through. `"0-3"` prints pages
+one to four.
+
+`output-uri` is honoured, so "Print to File" writes the document out instead of
+hitting a queue. The bytes are whatever the application rendered; no format
+conversion happens, and a request for a non-PDF `output-file-format` is logged
+rather than silently mislabelled.
+
+Set `default_printer` to skip the picker entirely -- the right behaviour for a
+machine with a single label printer.
 
 ## Why link opening needs two pieces
 
@@ -47,6 +72,35 @@ store on first use) it stops asking and launches `xdpv-open` directly.
 A rule naming the scheme or content type wins outright. Otherwise a real
 application that xdg-desktop-portal found is preferred over the catch-all, and
 the `default` rule is the last resort.
+
+## Installing a release
+
+Every push to `master` publishes a date-versioned release with static x86_64 and
+aarch64 binaries, so a fresh machine needs no toolchain at all:
+
+    xbps-fetch -o install.sh \
+      https://github.com/vociva/xdg-desktop-portal-void/releases/latest/download/install.sh
+    sudo bash install.sh
+
+Then, as your normal user:
+
+    /usr/share/xdg-desktop-portal-void/setup-user.sh
+
+`xbps-fetch` is part of xbps, so it is already there on a fresh install -- no
+need for curl. (It has no stdout mode, hence two steps rather than a pipe into
+a shell, which also means you can read the script before running it as root.)
+
+`install.sh` works out the architecture, downloads the matching tarball, checks
+it against `SHA256SUMS` and installs it. It takes `--prefix DIR`,
+`--version vYYYY.MM.DD` to pin a release, and `-n` to see what it would do. The
+same script ships inside each tarball, so you can download and unpack by hand
+and run the `install.sh` in there instead -- it installs the binaries next to
+it rather than fetching anything.
+
+The binaries are statically linked against musl, so one build runs on both
+glibc and musl Void with no glibc version skew. `-V` reports the release it came
+from; the version in `Cargo.toml` is deliberately left alone, since releases are
+dated rather than semver.
 
 ## Building and installing
 
@@ -118,6 +172,14 @@ Then `pkill xdg-desktop-portal` to reload.
   and Window when `slurp` and `swaymsg` are actually present.
 
 ## Testing notes
+
+`Print` takes a file descriptor, which neither `busctl` nor `gdbus` can send.
+Use the bundled client:
+
+    cargo run --release --example print-client -- file.pdf n-copies=2
+    cargo run --release --example print-client -- --bad-token file.pdf
+
+
 
 Use `busctl`, not `gdbus`, when a call involves byte arrays. **`gdbus`
 corrupts every `b'...'` bytestring in an array except the last** — verified

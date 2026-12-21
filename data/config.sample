@@ -39,6 +39,28 @@
 #max_age_days = 7
 
 
+[print]
+
+# Printing goes through `lp`, so it needs CUPS (the `cups` package, plus
+# `cups-filters` for anything that has to be rasterised).
+
+# Skip the printer picker entirely and always use this queue. Right answer for
+# a machine with one printer; leave unset to be asked.
+#default_printer = label
+
+# dmenu-style chooser: candidates arrive on stdin, the selection is expected on
+# stdout, and a non-zero exit means the user dismissed it. %prompt% is either
+# "Printer" or "Copies". Any dmenu-compatible program works here.
+#chooser = rofi -dmenu -i -p %prompt%
+
+#lp     = lp
+#lpstat = lpstat
+
+# How long a PreparePrint token stays usable. Within this window an application
+# can print without being asked again; after it, it gets prompted afresh.
+#token_ttl_secs = 300
+
+
 [access]
 #
 # Answers the "May <app> take a screenshot?" style permission questions.

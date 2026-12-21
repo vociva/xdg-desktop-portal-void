@@ -33,7 +33,7 @@ fn main() {
                 return;
             }
             "-V" | "--version" => {
-                println!("xdpv-open {}", env!("CARGO_PKG_VERSION"));
+                println!("xdpv-open {}", xdpv::VERSION);
                 return;
             }
             "-n" | "--dry-run" => dry_run = true,

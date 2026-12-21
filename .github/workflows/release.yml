@@ -1,0 +1,180 @@
+# Every push to master cuts a date-versioned release with static x86_64 and
+# aarch64 binaries. Put [skip release] in the commit subject to push without
+# releasing.
+name: release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two pushes in quick succession must not race for the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    if: "!contains(github.event.head_commit.message, '[skip release]')"
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - name: Work out the date version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Denver, not UTC: an evening push should carry the day it felt like.
+          date="$(TZ=America/Denver date +%Y.%m.%d)"
+
+          # Second and later releases on the same day get .2, .3, ...
+          n="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                 --jq '.[].tag_name' 2>/dev/null \
+               | grep -cE "^v${date}(\.[0-9]+)?$" || true)"
+          if [ "${n:-0}" -eq 0 ]; then
+            version="$date"
+          else
+            version="$date.$((n + 1))"
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version"    >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Static musl, so one binary runs on both glibc and musl Void, with no
+      # glibc version skew between the runner and the target machine.
+      - name: Add the musl target
+        run: rustup target add ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # Each runner is native for its target, so this is a real test run.
+      - name: Test
+        run: cargo test --release --target ${{ matrix.target }}
+
+      - name: Build
+        env:
+          XDPV_VERSION: ${{ needs.version.outputs.version }}
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Check the binary is actually static
+        run: |
+          set -euo pipefail
+          bin=target/${{ matrix.target }}/release/xdg-desktop-portal-void
+          file -b "$bin"
+          case "$(file -b "$bin")" in
+            *"statically linked"*|*"static-pie linked"*) ;;
+            *) echo "::error::$bin is not statically linked"; exit 1 ;;
+          esac
+          "$bin" -V
+          ./target/${{ matrix.target }}/release/xdpv-open -V
+
+      - name: Stage the tarball
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          dir="xdg-desktop-portal-void-$VERSION-${{ matrix.arch }}"
+          mkdir -p "$dir/bin" "$dir/data"
+          cp target/${{ matrix.target }}/release/xdg-desktop-portal-void "$dir/bin/"
+          cp target/${{ matrix.target }}/release/xdpv-open              "$dir/bin/"
+          cp data/void.portal \
+             data/org.freedesktop.impl.portal.desktop.void.service.in \
+             data/xdpv-open.desktop \
+             data/config.sample "$dir/data/"
+          cp setup-user.sh README.md LICENSE "$dir/"
+          cp dist/install.sh "$dir/install.sh"
+          chmod +x "$dir/install.sh" "$dir/setup-user.sh"
+
+          tarball="xdg-desktop-portal-void-${{ matrix.arch }}-linux-musl.tar.gz"
+          tar --owner=0 --group=0 -czf "$tarball" "$dir"
+          sha256sum "$tarball" > "$tarball.sha256"
+          ls -l "$tarball"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.arch }}
+          path: |
+            xdg-desktop-portal-void-*.tar.gz
+            xdg-desktop-portal-void-*.tar.gz.sha256
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Collect assets
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp artifacts/*.tar.gz release/
+          cat artifacts/*.sha256 > release/SHA256SUMS
+          # The standalone installer, so a fresh machine needs one curl.
+          cp dist/install.sh release/install.sh
+          cd release && sha256sum -c SHA256SUMS && ls -l
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            echo 'Static builds for x86_64 and aarch64. No runtime dependencies beyond'
+            echo 'the tools the portal shells out to (`grim`, `slurp`, `foot`, `yazi`,'
+            echo 'and `cups` for printing).'
+            echo
+            echo '## Install'
+            echo
+            echo '```sh'
+            echo "xbps-fetch -o install.sh https://github.com/$GITHUB_REPOSITORY/releases/latest/download/install.sh"
+            echo 'sudo bash install.sh'
+            echo '```'
+            echo
+            echo 'Then, as your normal user:'
+            echo
+            echo '```sh'
+            echo '/usr/share/xdg-desktop-portal-void/setup-user.sh'
+            echo '```'
+            echo
+            echo 'Or download a tarball below, unpack it and run the `install.sh` inside.'
+          } > notes.md
+
+          gh release create "$TAG" \
+            --title "$VERSION" \
+            --notes-file notes.md \
+            --generate-notes \
+            --target "$GITHUB_SHA" \
+            release/*

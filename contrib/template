@@ -1,17 +1,20 @@
 # Template file for 'xdg-desktop-portal-void'
 # Copy to $VOID_PACKAGES/srcpkgs/xdg-desktop-portal-void/template
 pkgname=xdg-desktop-portal-void
-version=0.1.0
+# Releases are date-versioned; bump this and the checksum per release.
+version=2026.12.21
 revision=1
 build_style=cargo
-depends="xdg-desktop-portal grim slurp yazi foot"
+depends="xdg-desktop-portal grim slurp yazi foot cups"
 # desktop-file-utils is optional: it provides update-desktop-database, which
 # populates mimeinfo.cache so applications show up in xdg-desktop-portal's
 # AppChooser candidate list. Default handlers work without it.
-short_desc="Portal backend for wlroots: screenshot, yazi file chooser, link opening"
-maintainer="John Brimley <johnbrimley@gmail.com>"
+short_desc="Portal backend for wlroots: screenshot, file chooser, printing, link opening"
+# Local-only template; this is never going near the void-packages tree, so
+# it carries the standard Void placeholder rather than a real address.
+maintainer="Orphaned <orphan@voidlinux.org>"
 license="MIT"
-homepage="https://github.com/jbrimley/xdg-desktop-portal-void"
+homepage="https://github.com/vociva/xdg-desktop-portal-void"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
 checksum=0000000000000000000000000000000000000000000000000000000000000000
 
@@ -29,5 +32,6 @@ do_install() {
 	vinstall org.freedesktop.impl.portal.desktop.void.service 644 usr/share/dbus-1/services
 	vinstall data/xdpv-open.desktop 644 usr/share/applications
 	vinstall data/config.sample 644 usr/share/xdg-desktop-portal-void
+	vinstall setup-user.sh 755 usr/share/xdg-desktop-portal-void
 	vlicense LICENSE
 }

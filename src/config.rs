@@ -16,6 +16,7 @@ pub struct Config {
     pub filechooser: FileChooser,
     pub screenshot: Screenshot,
     pub access: Access,
+    pub print: Print,
     /// Raw `[openuri]` rules: scheme / mimetype / extension / `default`
     /// mapped to an argv template containing `%u`.
     pub openuri: HashMap<String, Vec<String>>,
@@ -51,6 +52,32 @@ impl Default for Access {
         // single-user desktop. Change to `deny` or a `prompt` if that is not
         // the right trade-off for you.
         Self { policy: AccessPolicy::Allow }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Print {
+    /// Queue to use unconditionally. When set, no picker is shown at all --
+    /// the right behaviour for a machine with one label printer.
+    pub default_printer: Option<String>,
+    /// argv for a dmenu-style chooser: candidates on stdin, selection on
+    /// stdout. `%prompt%` is substituted.
+    pub chooser: Vec<String>,
+    pub lp: Vec<String>,
+    pub lpstat: Vec<String>,
+    /// How long a PreparePrint token stays usable.
+    pub token_ttl_secs: u64,
+}
+
+impl Default for Print {
+    fn default() -> Self {
+        Self {
+            default_printer: None,
+            chooser: argv("rofi -dmenu -i -p %prompt%"),
+            lp: argv("lp"),
+            lpstat: argv("lpstat"),
+            token_ttl_secs: 300,
+        }
     }
 }
 
@@ -95,6 +122,7 @@ impl Default for Config {
             filechooser: FileChooser::default(),
             screenshot: Screenshot::default(),
             access: Access::default(),
+            print: Print::default(),
             openuri: HashMap::new(),
         }
     }
@@ -194,6 +222,25 @@ impl Config {
                     _ => log_error!("config: access policy=prompt needs a 'prompt' command; keeping allow"),
                 },
                 Some(other) => log_warn!("config: unknown access policy '{other}'; keeping allow"),
+            }
+        }
+
+        if let Some(sec) = ini.get("print") {
+            let pr = &mut cfg.print;
+            if let Some(v) = sec.get("default_printer") {
+                let v = v.trim();
+                if !v.is_empty() {
+                    pr.default_printer = Some(v.to_owned());
+                }
+            }
+            if let Some(v) = sec.get("chooser") { pr.chooser = argv(v); }
+            if let Some(v) = sec.get("lp") { pr.lp = argv(v); }
+            if let Some(v) = sec.get("lpstat") { pr.lpstat = argv(v); }
+            if let Some(v) = sec.get("token_ttl_secs") {
+                match v.parse() {
+                    Ok(n) => pr.token_ttl_secs = n,
+                    Err(_) => log_warn!("config: token_ttl_secs: not a number: {v}"),
+                }
             }
         }
 

@@ -2,7 +2,7 @@
 name = "xdg-desktop-portal-void"
 version = "0.1.0"
 edition = "2021"
-description = "Lightweight xdg-desktop-portal backend for Void Linux + wlroots: Screenshot, FileChooser (yazi), AppChooser"
+description = "Lightweight xdg-desktop-portal backend for Void Linux + wlroots: Screenshot, FileChooser (yazi), AppChooser, Access, Print"
 license = "MIT"
 rust-version = "1.85"
 

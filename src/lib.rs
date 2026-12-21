@@ -17,3 +17,13 @@ pub mod uri;
 pub const RESPONSE_SUCCESS: u32 = 0;
 pub const RESPONSE_CANCELLED: u32 = 1;
 pub const RESPONSE_ERROR: u32 = 2;
+
+/// Version string reported by `-V` on both binaries.
+///
+/// CI stamps the date-based release version in through `XDPV_VERSION` so a
+/// downloaded binary can say exactly which release it came from. A plain local
+/// `cargo build` falls back to the (deliberately static) manifest version.
+pub const VERSION: &str = match option_env!("XDPV_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
